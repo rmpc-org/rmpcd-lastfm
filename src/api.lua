@@ -1,7 +1,8 @@
 local first_tag = require("src.util").first_tag
 
-local API_URL = "https://ws.audioscrobbler.com/2.0/"
-local HTTP_TIMEOUT_MS = 10 * 1000
+local LASTFM_API_URL = "https://ws.audioscrobbler.com/2.0/"
+local LASTFM_AUTH_URL = "https://www.last.fm/api/auth/?api_key=%api&token=%token"
+local HTTP_TIMEOUT_MS = 15 * 1000
 
 -- https://www.last.fm/api/errorcodes
 local LASTFM_INVALID_PARAMETERS = 6
@@ -16,14 +17,23 @@ local LASTFM_INVALID_SESSION_KEY = 9
 ---@field api_key string
 ---@field shared_secret string
 ---@field session_key string|nil nil until the user is logged in
+---@field api_url string
+---@field auth_url_template string|nil
 local Api = {}
 Api.__index = Api
 
 ---@param api_key string
 ---@param shared_secret string
+---@param api_url string?
+---@param auth_url_tpl string?
 ---@return LastFmApi
-function Api.new(api_key, shared_secret)
-	return setmetatable({ api_key = api_key, shared_secret = shared_secret }, Api)
+function Api.new(api_key, shared_secret, api_url, auth_url_tpl)
+	return setmetatable({
+		api_key = api_key,
+		shared_secret = shared_secret,
+		api_url = api_url or LASTFM_API_URL,
+		auth_url_template = (api_url == nil) and LASTFM_AUTH_URL or auth_url_tpl,
+	}, Api)
 end
 
 local function lastfm_api_sig(params, shared_secret)
@@ -96,7 +106,7 @@ end
 
 ---@return string|nil token
 function Api:get_token()
-	local response = http.get(API_URL, {
+	local response = http.get(self.api_url, {
 		params = {
 			method = "auth.getToken",
 			api_key = self.api_key,
@@ -118,9 +128,21 @@ function Api:get_token()
 end
 
 ---@param token string
----@return string url Where the user allows rmpcd to access their account
+---@return string|nil url Where the user allows rmpcd to access their account
 function Api:auth_url(token)
-	return "https://www.last.fm/api/auth/?api_key=" .. self.api_key .. "&token=" .. token
+	if self.auth_url_template ~= nil then
+		return (
+			self.auth_url_template
+				:gsub("%%api", function()
+					return self.api_key
+				end)
+				:gsub("%%token", function()
+					return token
+				end)
+		)
+	else
+		return nil
+	end
 end
 
 ---@param token string
@@ -135,7 +157,7 @@ function Api:get_session_key(token)
 
 	params.api_sig = lastfm_api_sig(params, self.shared_secret)
 
-	local session_response = http.get(API_URL, {
+	local session_response = http.get(self.api_url, {
 		params = params,
 		timeout_ms = HTTP_TIMEOUT_MS,
 	})
@@ -174,8 +196,8 @@ function Api:update_now_playing(listen)
 
 	params.api_sig = lastfm_api_sig(params, self.shared_secret)
 
-	local resp = http.post(API_URL, {
-		params = params,
+	local resp = http.post(self.api_url, {
+		form = params,
 		timeout_ms = HTTP_TIMEOUT_MS,
 	})
 
@@ -192,18 +214,19 @@ function Api:scrobble(song, timestamp)
 		method = "track.scrobble",
 		api_key = self.api_key,
 		sk = self.session_key,
-		timestamp = tostring(timestamp),
+		["timestamp[0]"] = tostring(timestamp),
 		format = "json",
-		artist = first_tag(song.artist),
-		album = first_tag(song.album),
-		track = first_tag(song.title),
-		albumArtist = first_tag(song.album_artist),
-		mbid = first_tag(song.musicbrainz_track_id),
+		["artist[0]"] = first_tag(song.artist),
+		["album[0]"] = first_tag(song.album),
+		["track[0]"] = first_tag(song.title),
+		["albumArtist[0]"] = first_tag(song.album_artist),
+		["mbid[0]"] = first_tag(song.musicbrainz_track_id),
 	}
 
 	params.api_sig = lastfm_api_sig(params, self.shared_secret)
-	local resp = http.post(API_URL, {
-		params = params,
+
+	local resp = http.post(self.api_url, {
+		form = params,
 		timeout_ms = HTTP_TIMEOUT_MS,
 	})
 

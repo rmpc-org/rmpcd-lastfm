@@ -53,14 +53,17 @@ function M.login(api, path)
 	end
 
 	local auth_url = api:auth_url(token)
-	log.info("Allow rmpcd to access your Last.fm account at " .. auth_url)
-	if util.which("xdg-open") then
-		process.spawn({ "xdg-open", auth_url })
-	else
-		log.warn("xdg-open not found in PATH, open the link above in your browser yourself")
-	end
+	-- skip browser auth if not needed
+	if auth_url ~= nil then
+		log.info("Allow rmpcd to access your Last.fm account at " .. auth_url)
+		if util.which("xdg-open") then
+			process.spawn({ "xdg-open", auth_url })
+		else
+			log.warn("xdg-open not found in PATH, open the link above in your browser yourself")
+		end
 
-	log.info("Waiting up to " .. AUTH_TIMEOUT_MINS .. " minutes for you to allow access in the browser")
+		log.info("Waiting up to " .. AUTH_TIMEOUT_MINS .. " minutes for you to allow access in the browser")
+	end
 
 	local give_up_at = os.time() + AUTH_TIMEOUT_MINS * 60
 	local polling = true

@@ -55,3 +55,61 @@ rmpc sendmessage rmpcd.lastfm disable
 rmpc sendmessage rmpcd.lastfm enable
 rmpc sendmessage rmpcd.lastfm toggle
 ```
+
+## Other services
+
+### libre.fm
+
+Get an API key [here](https://libre.fm/api-keys.php), and put the API key and the shared secret into your `init.lua`.
+
+```lua
+---@type LastFmPluginHandle
+local lastfm = rmpcd.install({ url = "https://github.com/rmpc-org/rmpcd-lastfm.git" })
+lastfm:setup({
+	api_key = "<your api key>",
+	shared_secret = "<your shared secret>",
+	api_url = "https://libre.fm/2.0/",
+	auth_url = "https://libre.fm/api/auth/?api_key=%api&token=%token",
+})
+```
+
+Authorize the plugin in the browser for the API key you created.
+
+### teal.fm's piper
+
+[teal.fm's piper](https://github.com/teal-fm/piper) has a last.fm compatible API that can be scrobbled to directly.
+
+Create an API key on your piper instance, and put it into your `init.lua`.
+
+piper does not require browser authorization, so `auth_url` isn't set.
+
+```lua
+---@type LastFmPluginHandle
+local lastfm = rmpcd.install({ url = "https://github.com/rmpc-org/rmpcd-lastfm.git" })
+lastfm:setup({
+	api_key = "<piper api key>",
+	shared_secret = "<piper api key>",
+	api_url = "https://piper.example.com/2.0/",
+})
+```
+
+### Other
+
+For a service not listed here, get an API key and a shared secret and put them in your `init.lua`.
+
+Set `api_url` to the service's equivalent to Last.fm's `https://ws.audioscrobbler.com/2.0/`.
+
+If the service requires additional browser authentication set `auth_url` to the url used for authentication, with the templates `%api` and `%token` for the API key and the token respectively.
+
+Adjust this snippet as needed.
+
+```lua
+---@type LastFmPluginHandle
+local lastfm = rmpcd.install({ url = "https://github.com/rmpc-org/rmpcd-lastfm.git" })
+lastfm:setup({
+	api_key = "<your api key>",
+	shared_secret = "<your shared secret>",
+	api_url = "https://example.com/2.0/",
+	auth_url = "https://example.com/api/auth/?api_key=%api&token=%token",
+})
+```
