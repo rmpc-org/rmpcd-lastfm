@@ -3,7 +3,13 @@ local auth = require("src.auth")
 local Listen = require("src.listen")
 local Deque = require("src.deque")
 
-local DEFAULT_SESSION_KEY_PATH = os.getenv("HOME") .. "/.local/share/rmpcd/lastfm-session-key"
+---@param api_key string
+---@param api_url string?
+---@return string
+local function default_session_key_path(api_key, api_url)
+	local prefix = api_url ~= nil and util.md5(api_url):sub(1, 4) .. api_key:sub(1, 4) or "lastfm"
+	return os.getenv("HOME") .. "/.local/share/rmpcd/" .. prefix .. "-session-key"
+end
 
 ---@type LastFmPlugin
 ---@diagnostic disable-next-line: missing-fields
@@ -54,9 +60,9 @@ M.setup = function(self, args)
 	self.update_now_playing = args.update_now_playing ~= false
 	self.enabled = args.enabled ~= false
 	self.scrobble_queue = Deque.new()
-	self.api = Api.new(args.api_key, args.shared_secret)
+	self.api = Api.new(args.api_key, args.shared_secret, args.api_url, args.auth_url)
 
-	auth.login(self.api, args.session_key_path or DEFAULT_SESSION_KEY_PATH)
+	auth.login(self.api, args.session_key_path or default_session_key_path(args.api_key, args.api_url))
 end
 
 ---@param self LastFmPlugin
